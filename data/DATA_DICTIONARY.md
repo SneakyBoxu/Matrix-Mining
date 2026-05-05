@@ -1,36 +1,36 @@
 # Data Dictionary
 ## Matrix Mining in Academic Ecosystems Dataset
 
-**Generated:** 2026-04-30 21:18:39
+**Generated:** 2026-05-04 23:22:47
 **Source:** Synthetic data based on ISU academic patterns
 
 ### Dataset Specifications
 - **Rows (Students):** 15
 - **Columns (Courses):** 10000
-- **Total Ratings:** 7513
-- **Sparsity:** 94.99%
+- **Total Ratings:** 7526
+- **Sparsity:** 94.98%
 
 ### Files
 
 #### 1. students.csv
-Student demographic and academic information
-- `student_id`: Unique student identifier (STU_001 to STU_015)
-- `major`: Student's major program
+User demographic and academic information
+- `user_id`: Unique user identifier (STU_001 to STU_015)
+- `major`: User's major program
 - `gpa`: Grade Point Average (2.5-4.0)
 - `year`: Academic year (1-5)
 
 #### 2. courses.csv
-Course catalog information
-- `course_id`: Unique course identifier (DEPT###_#####)
+Item catalog information
+- `item_id`: Unique item identifier (DEPT###_#####)
 - `department`: Academic department code
-- `level`: Course level (100-500)
+- `level`: Item level (100-500)
 - `difficulty`: Perceived difficulty (1-5)
 - `workload`: Expected workload hours (1-5)
 
 #### 3. ratings.csv
-Student course ratings (sparse format)
-- `student_id`: Student identifier
-- `course_id`: Course identifier
+User item ratings (sparse format)
+- `user_id`: User identifier
+- `item_id`: Item identifier
 - `rating`: Rating score (1-5 scale)
 
 #### 4. ratings_matrix.npy
@@ -40,9 +40,9 @@ Dense matrix format (students × courses)
 - Values: Ratings (0 = not rated)
 
 ### Data Collection Methodology
-This synthetic dataset simulates realistic academic course rating patterns using:
-1. Latent factor models to create student-course affinity patterns
-2. Department and level-based course clustering
+This synthetic dataset simulates realistic academic item rating patterns using:
+1. Latent factor models to create user-item affinity patterns
+2. Department and level-based item clustering
 3. Realistic sparsity (students only rate courses they've taken)
 4. Gaussian noise to simulate rating variability
 

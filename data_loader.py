@@ -15,8 +15,8 @@ class ExternalDataLoader:
     """
     
     def __init__(self):
-        self.course_df = None
-        self.student_df = None
+        self.item_df = None
+        self.user_df = None
         self.ratings_matrix = None
         self.ratings_df = None
         
@@ -28,18 +28,18 @@ class ExternalDataLoader:
         
         Args:
             filepath: Path to ratings file
-            user_col: Name of user/student column
-            item_col: Name of item/course column
+            user_col: Name of user/user column
+            item_col: Name of item/item column
             rating_col: Name of rating column
             separator: CSV separator (default: ',')
             
         Returns:
-            tuple: (course_df, student_df, ratings_matrix)
+            tuple: (item_df, user_df, ratings_matrix)
         """
         print(f"Loading ratings from: {filepath}")
         
         # Load ratings
-        self.ratings_df = pd.read_csv(filepath, sep=separator)
+        self.ratings_df = pd.read_csv(filepath, sep=separator, encoding='utf-8-sig')
         
         # Validate columns
         if user_col not in self.ratings_df.columns:
@@ -51,38 +51,27 @@ class ExternalDataLoader:
         
         # Rename columns for consistency
         self.ratings_df = self.ratings_df.rename(columns={
-            user_col: 'student_id',
-            item_col: 'course_id',
+            user_col: 'user_id',
+            item_col: 'item_id',
             rating_col: 'rating'
         })
         
-        # Create student dataframe
-        unique_students = self.ratings_df['student_id'].unique()
-        self.student_df = pd.DataFrame({
-            'student_id': unique_students,
-            'major': 'Unknown',  # Can be updated if available
-            'gpa': 3.5,  # Default value
-            'year': 3  # Default value
-        })
+        # Create user dataframe (only real columns — no fake defaults)
+        unique_users = self.ratings_df['user_id'].unique()
+        self.user_df = pd.DataFrame({'user_id': unique_users})
         
-        # Create course dataframe
-        unique_courses = self.ratings_df['course_id'].unique()
-        self.course_df = pd.DataFrame({
-            'course_id': unique_courses,
-            'department': 'General',  # Can be updated if available
-            'level': 300,  # Default value
-            'difficulty': 3.0,  # Default value
-            'workload': 3.0  # Default value
-        })
+        # Create item dataframe (only real columns — no fake defaults)
+        unique_items = self.ratings_df['item_id'].unique()
+        self.item_df = pd.DataFrame({'item_id': unique_items})
         
         # Create ratings matrix
         self.ratings_matrix = self._create_matrix()
         
-        print(f"✓ Loaded: {len(self.student_df)} users × {len(self.course_df)} items")
+        print(f"✓ Loaded: {len(self.user_df)} users × {len(self.item_df)} items")
         print(f"  Total ratings: {len(self.ratings_df)}")
-        print(f"  Sparsity: {(1 - len(self.ratings_df)/(len(self.student_df)*len(self.course_df)))*100:.2f}%")
+        print(f"  Sparsity: {(1 - len(self.ratings_df)/(len(self.user_df)*len(self.item_df)))*100:.2f}%")
         
-        return self.course_df, self.student_df, self.ratings_matrix
+        return self.item_df, self.user_df, self.ratings_matrix
     
     def load_from_matrix_file(self, filepath, has_header=True, has_index=True):
         """
@@ -94,50 +83,50 @@ class ExternalDataLoader:
             has_index: Whether file has row index
             
         Returns:
-            tuple: (course_df, student_df, ratings_matrix)
+            tuple: (item_df, user_df, ratings_matrix)
         """
         print(f"Loading matrix from: {filepath}")
         
         # Load matrix
         if has_index:
-            df = pd.read_csv(filepath, index_col=0)
+            df = pd.read_csv(filepath, index_col=0, encoding='utf-8-sig')
         else:
-            df = pd.read_csv(filepath)
+            df = pd.read_csv(filepath, encoding='utf-8-sig')
         
         self.ratings_matrix = df.values
         
-        # Create student dataframe
+        # Create user dataframe
         if has_index:
             student_ids = df.index.tolist()
         else:
             student_ids = [f"USER_{i+1}" for i in range(len(df))]
         
-        self.student_df = pd.DataFrame({
-            'student_id': student_ids,
+        self.user_df = pd.DataFrame({
+            'user_id': student_ids,
             'major': 'Unknown',
             'gpa': 3.5,
             'year': 3
         })
         
-        # Create course dataframe
+        # Create item dataframe
         if has_header:
             course_ids = df.columns.tolist()
         else:
             course_ids = [f"ITEM_{i+1}" for i in range(df.shape[1])]
         
-        self.course_df = pd.DataFrame({
-            'course_id': course_ids,
+        self.item_df = pd.DataFrame({
+            'item_id': course_ids,
             'department': 'General',
             'level': 300,
             'difficulty': 3.0,
             'workload': 3.0
         })
         
-        print(f"✓ Loaded: {len(self.student_df)} users × {len(self.course_df)} items")
+        print(f"✓ Loaded: {len(self.user_df)} users × {len(self.item_df)} items")
         print(f"  Total ratings: {np.count_nonzero(self.ratings_matrix)}")
         print(f"  Sparsity: {(1 - np.count_nonzero(self.ratings_matrix)/self.ratings_matrix.size)*100:.2f}%")
         
-        return self.course_df, self.student_df, self.ratings_matrix
+        return self.item_df, self.user_df, self.ratings_matrix
     
     def load_movielens(self, ratings_file, movies_file=None, users_file=None):
         """
@@ -149,100 +138,81 @@ class ExternalDataLoader:
             users_file: Path to users.csv (optional)
             
         Returns:
-            tuple: (course_df, student_df, ratings_matrix)
+            tuple: (item_df, user_df, ratings_matrix)
         """
         print("Loading MovieLens dataset...")
         
         # Load ratings
-        self.ratings_df = pd.read_csv(ratings_file)
+        self.ratings_df = pd.read_csv(ratings_file, encoding='utf-8-sig')
         
         # MovieLens typically has: userId, movieId, rating, timestamp
         if 'userId' in self.ratings_df.columns:
             self.ratings_df = self.ratings_df.rename(columns={
-                'userId': 'student_id',
-                'movieId': 'course_id'
+                'userId': 'user_id',
+                'movieId': 'item_id'
             })
         
         # Load movies if available
         if movies_file and os.path.exists(movies_file):
-            movies_df = pd.read_csv(movies_file)
+            movies_df = pd.read_csv(movies_file, encoding='utf-8-sig')
             if 'movieId' in movies_df.columns:
-                movies_df = movies_df.rename(columns={'movieId': 'course_id'})
+                movies_df = movies_df.rename(columns={'movieId': 'item_id'})
             
             # Extract genre as department
             if 'genres' in movies_df.columns:
                 movies_df['department'] = movies_df['genres'].str.split('|').str[0]
             
-            self.course_df = movies_df[['course_id']].copy()
+            self.item_df = movies_df[['item_id']].copy()
             if 'title' in movies_df.columns:
-                self.course_df['title'] = movies_df['title']
+                self.item_df['title'] = movies_df['title']
             if 'department' in movies_df.columns:
-                self.course_df['department'] = movies_df['department']
-            else:
-                self.course_df['department'] = 'General'
+                self.item_df['department'] = movies_df['department']
+            # Keep any other real columns from movies file (genres, year, etc.)
+            for col in movies_df.columns:
+                if col not in ['item_id'] and col not in self.item_df.columns:
+                    self.item_df[col] = movies_df[col].values
         else:
-            # Create basic course dataframe
-            unique_courses = self.ratings_df['course_id'].unique()
-            self.course_df = pd.DataFrame({
-                'course_id': unique_courses,
-                'department': 'General'
-            })
+            # No movies file — just item IDs
+            unique_items = self.ratings_df['item_id'].unique()
+            self.item_df = pd.DataFrame({'item_id': unique_items})
         
-        # Add default columns
-        if 'level' not in self.course_df.columns:
-            self.course_df['level'] = 300
-        if 'difficulty' not in self.course_df.columns:
-            self.course_df['difficulty'] = 3.0
-        if 'workload' not in self.course_df.columns:
-            self.course_df['workload'] = 3.0
-        
-        # Load users if available
+        # Load users if available (no fake defaults — only real columns)
         if users_file and os.path.exists(users_file):
-            users_df = pd.read_csv(users_file)
+            users_df = pd.read_csv(users_file, encoding='utf-8-sig')
             if 'userId' in users_df.columns:
-                users_df = users_df.rename(columns={'userId': 'student_id'})
-            self.student_df = users_df
+                users_df = users_df.rename(columns={'userId': 'user_id'})
+            self.user_df = users_df
         else:
-            # Create basic student dataframe
-            unique_students = self.ratings_df['student_id'].unique()
-            self.student_df = pd.DataFrame({
-                'student_id': unique_students
-            })
-        
-        # Add default columns
-        if 'major' not in self.student_df.columns:
-            self.student_df['major'] = 'Unknown'
-        if 'gpa' not in self.student_df.columns:
-            self.student_df['gpa'] = 3.5
-        if 'year' not in self.student_df.columns:
-            self.student_df['year'] = 3
+            # Only user_id — let the dataset speak for itself
+            unique_users = self.ratings_df['user_id'].unique()
+            self.user_df = pd.DataFrame({'user_id': unique_users})
         
         # Create ratings matrix
         self.ratings_matrix = self._create_matrix()
         
-        print(f"✓ Loaded MovieLens: {len(self.student_df)} users × {len(self.course_df)} movies")
+        print(f"✓ Loaded MovieLens: {len(self.user_df)} users × {len(self.item_df)} movies")
         print(f"  Total ratings: {len(self.ratings_df)}")
         
-        return self.course_df, self.student_df, self.ratings_matrix
+        return self.item_df, self.user_df, self.ratings_matrix
     
     def _create_matrix(self):
         """Create ratings matrix from ratings dataframe"""
         # Create mappings
-        student_to_idx = {sid: idx for idx, sid in enumerate(self.student_df['student_id'])}
-        course_to_idx = {cid: idx for idx, cid in enumerate(self.course_df['course_id'])}
+        user_to_idx = {sid: idx for idx, sid in enumerate(self.user_df['user_id'])}
+        item_to_idx = {cid: idx for idx, cid in enumerate(self.item_df['item_id'])}
         
         # Initialize matrix
-        n_students = len(self.student_df)
-        n_courses = len(self.course_df)
-        ratings_matrix = np.zeros((n_students, n_courses))
+        n_users = len(self.user_df)
+        n_items = len(self.item_df)
+        ratings_matrix = np.zeros((n_users, n_items))
         
         # Fill matrix
         for _, row in self.ratings_df.iterrows():
-            student_idx = student_to_idx.get(row['student_id'])
-            course_idx = course_to_idx.get(row['course_id'])
+            user_idx = user_to_idx.get(row['user_id'])
+            item_idx = item_to_idx.get(row['item_id'])
             
-            if student_idx is not None and course_idx is not None:
-                ratings_matrix[student_idx, course_idx] = row['rating']
+            if user_idx is not None and item_idx is not None:
+                ratings_matrix[user_idx, item_idx] = row['rating']
         
         return ratings_matrix
     
@@ -250,8 +220,8 @@ class ExternalDataLoader:
         """Save processed data in standard format"""
         os.makedirs(output_dir, exist_ok=True)
         
-        self.course_df.to_csv(f'{output_dir}/courses.csv', index=False)
-        self.student_df.to_csv(f'{output_dir}/students.csv', index=False)
+        self.item_df.to_csv(f'{output_dir}/courses.csv', index=False)
+        self.user_df.to_csv(f'{output_dir}/students.csv', index=False)
         self.ratings_df.to_csv(f'{output_dir}/ratings.csv', index=False)
         np.save(f'{output_dir}/ratings_matrix.npy', self.ratings_matrix)
         
@@ -262,16 +232,16 @@ class ExternalDataLoader:
         Add additional metadata to students or courses
         
         Args:
-            student_metadata: DataFrame with student_id and additional columns
-            course_metadata: DataFrame with course_id and additional columns
+            student_metadata: DataFrame with user_id and additional columns
+            course_metadata: DataFrame with item_id and additional columns
         """
         if student_metadata is not None:
-            self.student_df = self.student_df.merge(student_metadata, on='student_id', how='left')
-            print(f"✓ Added student metadata: {student_metadata.columns.tolist()}")
+            self.user_df = self.user_df.merge(student_metadata, on='user_id', how='left')
+            print(f"✓ Added user metadata: {student_metadata.columns.tolist()}")
         
         if course_metadata is not None:
-            self.course_df = self.course_df.merge(course_metadata, on='course_id', how='left')
-            print(f"✓ Added course metadata: {course_metadata.columns.tolist()}")
+            self.item_df = self.item_df.merge(course_metadata, on='item_id', how='left')
+            print(f"✓ Added item metadata: {course_metadata.columns.tolist()}")
     
     def filter_data(self, min_ratings_per_user=5, min_ratings_per_item=5):
         """
@@ -283,28 +253,28 @@ class ExternalDataLoader:
         """
         print(f"Filtering data (min {min_ratings_per_user} ratings/user, {min_ratings_per_item} ratings/item)...")
         
-        initial_users = len(self.student_df)
-        initial_items = len(self.course_df)
+        initial_users = len(self.user_df)
+        initial_items = len(self.item_df)
         
         # Filter users
-        user_counts = self.ratings_df['student_id'].value_counts()
+        user_counts = self.ratings_df['user_id'].value_counts()
         valid_users = user_counts[user_counts >= min_ratings_per_user].index
-        self.ratings_df = self.ratings_df[self.ratings_df['student_id'].isin(valid_users)]
+        self.ratings_df = self.ratings_df[self.ratings_df['user_id'].isin(valid_users)]
         
         # Filter items
-        item_counts = self.ratings_df['course_id'].value_counts()
+        item_counts = self.ratings_df['item_id'].value_counts()
         valid_items = item_counts[item_counts >= min_ratings_per_item].index
-        self.ratings_df = self.ratings_df[self.ratings_df['course_id'].isin(valid_items)]
+        self.ratings_df = self.ratings_df[self.ratings_df['item_id'].isin(valid_items)]
         
         # Update dataframes
-        self.student_df = self.student_df[self.student_df['student_id'].isin(valid_users)]
-        self.course_df = self.course_df[self.course_df['course_id'].isin(valid_items)]
+        self.user_df = self.user_df[self.user_df['user_id'].isin(valid_users)]
+        self.item_df = self.item_df[self.item_df['item_id'].isin(valid_items)]
         
         # Recreate matrix
         self.ratings_matrix = self._create_matrix()
         
-        print(f"✓ Filtered: {initial_users} → {len(self.student_df)} users")
-        print(f"  {initial_items} → {len(self.course_df)} items")
+        print(f"✓ Filtered: {initial_users} → {len(self.user_df)} users")
+        print(f"  {initial_items} → {len(self.item_df)} items")
         print(f"  {len(self.ratings_df)} ratings remaining")
     
     def normalize_ratings(self, scale=(1, 5)):
@@ -340,7 +310,7 @@ def load_kaggle_dataset(dataset_path, dataset_type='ratings', **kwargs):
         **kwargs: Additional arguments for specific loaders
         
     Returns:
-        tuple: (course_df, student_df, ratings_matrix)
+        tuple: (item_df, user_df, ratings_matrix)
     """
     loader = ExternalDataLoader()
     
@@ -362,7 +332,7 @@ if __name__ == '__main__':
     print("\nExample 1: Load from ratings file (user, item, rating format)")
     print("-" * 80)
     print("loader = ExternalDataLoader()")
-    print("course_df, student_df, matrix = loader.load_from_ratings_file(")
+    print("item_df, user_df, matrix = loader.load_from_ratings_file(")
     print("    'path/to/ratings.csv',")
     print("    user_col='userId',")
     print("    item_col='movieId',")
@@ -372,7 +342,7 @@ if __name__ == '__main__':
     print("\nExample 2: Load MovieLens dataset")
     print("-" * 80)
     print("loader = ExternalDataLoader()")
-    print("course_df, student_df, matrix = loader.load_movielens(")
+    print("item_df, user_df, matrix = loader.load_movielens(")
     print("    ratings_file='ratings.csv',")
     print("    movies_file='movies.csv'")
     print(")")
@@ -380,7 +350,7 @@ if __name__ == '__main__':
     print("\nExample 3: Load from matrix file")
     print("-" * 80)
     print("loader = ExternalDataLoader()")
-    print("course_df, student_df, matrix = loader.load_from_matrix_file(")
+    print("item_df, user_df, matrix = loader.load_from_matrix_file(")
     print("    'path/to/matrix.csv',")
     print("    has_header=True,")
     print("    has_index=True")
